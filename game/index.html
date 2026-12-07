@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ONEWAY SKY — every jump burns the star you left behind</title>
+<style>
+  :root{
+    --ink:#e8f4ff; --dim:#9db8cc; --cyan:#5ee7ff; --amber:#ffc46b; --red:#ff6b6b;
+    --green:#7dffb0; --violet:#c39bff; --panel:rgba(8,18,32,.88); --edge:rgba(94,231,255,.35);
+  }
+  *{box-sizing:border-box; margin:0; padding:0}
+  html,body{width:100%;height:100%;overflow:hidden;background:#04070f;color:var(--ink);
+    font-family:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif}
+  #sky{position:absolute;inset:0;display:block}
+  .panel{position:absolute;background:var(--panel);border:1px solid var(--edge);border-radius:12px;
+    box-shadow:0 6px 28px rgba(0,0,0,.55), inset 0 0 24px rgba(94,231,255,.05);backdrop-filter:blur(3px)}
+  /* ---------- top resource bar ---------- */
+  #topbar{top:10px;left:10px;right:10px;height:64px;display:flex;align-items:center;gap:18px;padding:8px 16px}
+  #title{line-height:1.05;min-width:230px}
+  #title b{font-size:24px;letter-spacing:3px;color:#fff;text-shadow:0 0 14px rgba(94,231,255,.8)}
+  #title span{display:block;font-size:11.5px;color:var(--amber);letter-spacing:.4px}
+  .res{min-width:118px}
+  .res label{display:flex;justify-content:space-between;font-size:11px;letter-spacing:1.6px;color:var(--dim)}
+  .res label b{font-size:16px;color:#fff;letter-spacing:0;font-variant-numeric:tabular-nums}
+  .bar{height:7px;border-radius:4px;background:rgba(255,255,255,.12);margin-top:3px;overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:4px;transition:width .35s}
+  #barFuel{background:linear-gradient(90deg,#ff9d5c,var(--amber))}
+  #barHull{background:linear-gradient(90deg,#3ddc84,var(--green))}
+  .chip{font-size:12px;color:var(--dim);letter-spacing:1.2px;text-align:center}
+  .chip b{display:block;font-size:19px;color:#fff;font-variant-numeric:tabular-nums}
+  .chip .u{color:var(--amber)} .chip .d{color:var(--cyan)}
+  #daybox{margin-left:auto;text-align:right}
+  #daybox b{font-size:20px;color:#fff}
+  #daybox span{display:block;font-size:11px;color:var(--dim);letter-spacing:1.4px}
+  /* ---------- discovery log ---------- */
+  #logbox{left:10px;bottom:44px;width:486px;padding:10px 14px 8px}
+  #logbox h3{font-size:11px;letter-spacing:2.4px;color:var(--cyan);margin-bottom:6px}
+  #log{list-style:none;font-size:13px;line-height:1.45}
+  #log li{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#d7e9f7}
+  #log .tag{display:inline-block;width:52px;font-size:10.5px;font-weight:700;letter-spacing:1px}
+  .t-jump{color:var(--cyan)} .t-scan{color:var(--violet)} .t-mine{color:var(--amber)}
+  .t-dock{color:var(--green)} .t-warn{color:var(--red)} .t-find{color:#ffe9a8}
+  /* ---------- selected system + actions ---------- */
+  #side{right:10px;top:84px;width:308px;padding:14px 16px}
+  #side h2{font-size:21px;letter-spacing:.6px;color:#fff}
+  #side .kind{font-size:12px;letter-spacing:1.8px;color:var(--amber);text-transform:uppercase;margin:2px 0 8px}
+  #side p{font-size:13.5px;line-height:1.5;color:#cfe4f4;min-height:60px}
+  #side .facts{display:flex;gap:14px;margin:8px 0 4px;font-size:12.5px;color:var(--dim)}
+  #side .facts b{color:#fff;font-size:15px}
+  .btn{display:flex;justify-content:space-between;align-items:center;width:100%;margin-top:8px;
+    padding:10px 13px;border-radius:9px;border:1px solid var(--edge);cursor:pointer;
+    background:linear-gradient(180deg,rgba(94,231,255,.16),rgba(94,231,255,.05));
+    color:var(--ink);font-size:14.5px;font-weight:600;letter-spacing:.6px}
+  .btn:hover:not(:disabled){background:linear-gradient(180deg,rgba(94,231,255,.30),rgba(94,231,255,.10))}
+  .btn:disabled{opacity:.38;cursor:default}
+  .btn .cost{font-size:12.5px;color:var(--amber);font-weight:700}
+  .btn .key{font-size:11px;color:var(--dim);border:1px solid rgba(255,255,255,.25);
+    border-radius:4px;padding:1px 6px;margin-left:8px}
+  #btnJump{background:linear-gradient(180deg,rgba(255,196,107,.34),rgba(255,157,92,.14));border-color:rgba(255,196,107,.6)}
+  #shop{margin-top:10px;border-top:1px dashed rgba(94,231,255,.3);padding-top:8px;display:none}
+  #shop h4{font-size:11px;letter-spacing:2.2px;color:var(--green)}
+  .shoprow{display:flex;justify-content:space-between;align-items:center;margin-top:7px;font-size:13.5px}
+  .shoprow button{padding:5px 12px;border-radius:7px;border:1px solid var(--edge);cursor:pointer;
+    background:rgba(125,255,176,.12);color:var(--ink);font-weight:700;font-size:12.5px}
+  .shoprow button:disabled{opacity:.35;cursor:default}
+  /* ---------- bottom hint + toast + overlays ---------- */
+  #hint{position:absolute;left:50%;transform:translateX(-50%);bottom:10px;font-size:12.5px;
+    color:var(--dim);letter-spacing:.4px;background:rgba(8,18,32,.75);padding:6px 16px;border-radius:20px;
+    border:1px solid rgba(94,231,255,.22);white-space:nowrap}
+  #hint b{color:var(--ink)}
+  #toast{position:absolute;left:50%;top:92px;transform:translateX(-50%) scale(.96);max-width:640px;
+    padding:12px 22px;border-radius:12px;text-align:center;font-size:16px;font-weight:600;color:#fff;
+    background:rgba(10,24,44,.92);border:1px solid var(--amber);opacity:0;pointer-events:none;
+    transition:opacity .25s,transform .25s;box-shadow:0 8px 34px rgba(0,0,0,.6)}
+  #toast.show{opacity:1;transform:translateX(-50%) scale(1)}
+  #toast small{display:block;font-size:13px;font-weight:400;color:var(--dim);margin-top:3px}
+  .overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;
+    background:rgba(2,5,12,.62);z-index:5}
+  .card{width:620px;max-width:92vw;padding:30px 38px;border-radius:16px;background:rgba(8,18,34,.96);
+    border:1px solid var(--edge);box-shadow:0 18px 60px rgba(0,0,0,.7)}
+  .card h1{font-size:34px;letter-spacing:4px;color:#fff;text-shadow:0 0 18px rgba(94,231,255,.7)}
+  .card h2{font-size:15px;color:var(--amber);letter-spacing:1px;margin:4px 0 14px;font-weight:600}
+  .card p,.card li{font-size:14.5px;line-height:1.6;color:#d7e9f7}
+  .card ul{margin:10px 0 6px 20px}
+  .card .law{border-left:3px solid var(--amber);padding:6px 12px;margin:12px 0;background:rgba(255,196,107,.08)}
+  .bigbtn{margin-top:18px;padding:13px 30px;font-size:16px;font-weight:800;letter-spacing:1.5px;
+    border-radius:10px;border:1px solid rgba(255,196,107,.7);cursor:pointer;color:#1a1206;
+    background:linear-gradient(180deg,#ffd98f,var(--amber))}
+  .bigbtn:hover{filter:brightness(1.08)}
+  #grade{font-size:92px;font-weight:900;color:var(--amber);line-height:1;
+    text-shadow:0 0 34px rgba(255,196,107,.65)}
+  .statgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px 26px;margin-top:14px;font-size:14.5px}
+  .statgrid b{float:right;color:#fff}
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+
+<div class="panel" id="topbar">
+  <div id="title"><b>ONEWAY SKY</b><span>every jump burns the star you left behind</span></div>
+  <div class="res"><label>FUEL <b id="rFuel">70</b></label><div class="bar"><i id="barFuel"></i></div></div>
+  <div class="res"><label>HULL <b id="rHull">100</b></label><div class="bar"><i id="barHull"></i></div></div>
+  <div class="chip">CREDITS<b><span class="u">◈</span> <span id="rCredits">120</span></b></div>
+  <div class="chip">SURVEY DATA<b><span class="d">◆</span> <span id="rData">0</span></b></div>
+  <div class="chip">ORE<b>⬢ <span id="rOre">0</span></b></div>
+  <div class="chip">CHARTED<b><span id="rChart">1</span>/48</b></div>
+  <div id="daybox"><b id="rDay">DAY 1</b><span id="rSeed">SEED —</span></div>
+</div>
+
+<div class="panel" id="logbox"><h3>DISCOVERY LOG</h3><ul id="log"></ul></div>
+
+<div class="panel" id="side">
+  <h2 id="selName">—</h2>
+  <div class="kind" id="selKind">—</div>
+  <p id="selDesc">Select a system ahead of your wake.</p>
+  <div class="facts" id="selFacts"></div>
+  <button class="btn" id="btnJump"><span>JUMP — burn <span id="jumpFrom">here</span></span><span><span class="cost" id="jumpCost"></span><span class="key">Enter</span></span></button>
+  <button class="btn" id="btnScan"><span>SCAN this system</span><span><span class="cost" id="scanCost"></span><span class="key">S</span></span></button>
+  <button class="btn" id="btnMine"><span>MINE ore</span><span><span class="cost" id="mineCost"></span><span class="key">X</span></span></button>
+  <button class="btn" id="btnDock"><span>DOCK / TRADE</span><span><span class="cost" id="dockCost"></span><span class="key">D</span></span></button>
+  <div id="shop"></div>
+</div>
+
+<div id="toast"></div>
+<div id="hint"><b>Click</b> a system · <b>Enter</b> jump (burns origin) · <b>S</b> scan · <b>X</b> mine · <b>D</b> dock · <b>Tab</b> next target · <b>H</b> help · <b>R</b> restart · <b>M</b> mute</div>
+
+<div class="overlay" id="helpOverlay"><div class="card">
+  <h1>ONEWAY SKY</h1>
+  <h2>Reach THE CORE. There is no way back.</h2>
+  <div class="law"><p><b>The one law:</b> your drive eats a star to throw you forward.
+  Every jump <b>extinguishes the system you leave</b> — it goes dark forever, and the
+  drive can only lock onto systems <b>ahead of your wake</b>. The chart opens forward
+  or not at all. Spend your route like it matters, because it cannot be unspent.</p></div>
+  <ul>
+    <li><b>Jump</b> (click a ringed system, then Enter) — costs fuel by distance, burns your origin star.</li>
+    <li><b>Scan</b> (S) — survey data ◆, sold at stations. Anomalies and ruins pay best.</li>
+    <li><b>Mine</b> (X) — ore ⬢ for credits; belts are rich, mining can crack the hull.</li>
+    <li><b>Dock</b> (D) at stations — refuel, repair, sell cargo, buy a long-range drive or plating.</li>
+    <li><b>Void storms</b> drift after every jump. Landing inside one tears the hull.</li>
+    <li>Run out of reachable stars, fuel or hull and your wake strands you. Reach
+        <b>THE CORE</b> at the far edge to win — grade S/A/B/C/D by data, ore, hull and days.</li>
+  </ul>
+  <button class="bigbtn" id="btnStart">LIGHT THE DRIVE</button>
+</div></div>
+
+<div class="overlay" id="endOverlay"><div class="card" style="text-align:center">
+  <div id="grade">S</div>
+  <h2 id="endTitle">THE CORE IS YOURS</h2>
+  <p id="endText"></p>
+  <div class="statgrid" id="endStats" style="text-align:left"></div>
+  <button class="bigbtn" id="btnAgain">NEW CHART (R)</button>
+</div></div>
+
+<script>
+'use strict';
+/* =====================================================================
+   ONEWAY SKY — a one-way space exploration game in one file.
+   Systems: seeded chart generation · burn-on-jump navigation ·
+   scan/mine/dock economy · drifting void storms · arrival events ·
+   synthesized WebAudio · canvas star-chart renderer.
+   ===================================================================== */
+
+/* ---------- 1. Seeded RNG + name forge ---------- */
+function mulberry32(seed){let a=seed>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;
+  let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;
+  return((t^t>>>14)>>>0)/4294967296}}
+const NAME_A=['Vel','Kor','Astra','Nyx','Ond','Tal','Mer','Sol','Ith','Rhu','Cae','Zor',
+  'Lum','Esk','Var','Ori','Bel','Qua','Syl','Thren','Aurel','Kest','Mira','Dov'];
+const NAME_B=['ara','ion','eth','ora','une','is','ax','ea','or','ia','une','ath','is','on'];
+const NAME_C=['Reach','Drift','Haven','Gate','Fall','Watch','Deep','Shore','Crown','Veil',''];
+
+/* ---------- 2. World data tables ---------- */
+const WORLD={w:1600,h:1000};
+const PLANETS=[
+  {kind:'Ocean world',  col:'#3fa9e0', hi:'#bfe9ff', data:9,  ore:1, desc:'A blue marble under permanent rain. Tides here keep their own calendar.'},
+  {kind:'Jungle world', col:'#3fae6a', hi:'#c9ffd9', data:10, ore:2, desc:'Canopy to the horizon, breathing in one slow green rhythm.'},
+  {kind:'Desert world', col:'#e0a44a', hi:'#ffe3ae', data:6,  ore:3, desc:'Dunes the size of mountain ranges, humming in the wind.'},
+  {kind:'Ice world',    col:'#a8d8ea', hi:'#ffffff', data:7,  ore:2, desc:'A frozen ocean over something warm and patient.'},
+  {kind:'Volcanic world',col:'#d95f43',hi:'#ffc46b', data:8,  ore:4, desc:'The crust is still deciding what shape to be. Rich, and rude.'},
+  {kind:'Gas giant',    col:'#b48ce0', hi:'#ecd9ff', data:8,  ore:1, desc:'Storms wider than continents, older than the chart itself.'},
+  {kind:'Barren rock',  col:'#9a8f7d', hi:'#e6dcc8', data:4,  ore:3, desc:'Nothing lives here. Something mined here, once.'},
+  {kind:'Crystal world',col:'#5ee7d8', hi:'#e2fffa', data:12, ore:2, desc:'Forests of glass that ring when the star wind passes.'}];
+const SITES={
+  none:    {label:'',              bonus:0},
+  station: {label:'⬡ STATION',     bonus:2},
+  belt:    {label:'⬢ ASTEROID BELT',bonus:1},
+  derelict:{label:'✦ DERELICT',    bonus:6},
+  ruins:   {label:'⌂ ANCIENT RUINS',bonus:9},
+  anomaly: {label:'◎ ANOMALY',     bonus:12},
+  nebula:  {label:'☁ NEBULA',      bonus:7}};
+const EVENT_KINDS=['distress','trader','flare','pirates','cache','comet','quiet','signal'];
+
+/* ---------- 3. Chart generation: 48 systems, start -> THE CORE ----------
+   12 columns of stars between the home star and the Core. Column spacing
+   (108) is well inside jump range (320), so a forward path always exists;
+   the danger is economic, not geometric: fuel, hull and your own wake. */
+function generateChart(seed){
+  const rnd=mulberry32(seed), used=new Set(), systems=[];
+  const forgeName=()=>{for(let i=0;i<60;i++){
+      const n=NAME_A[(rnd()*NAME_A.length)|0]+NAME_B[(rnd()*NAME_B.length)|0]+
+        (rnd()<0.45?' '+NAME_C[(rnd()*NAME_C.length)|0]:'');
+      const clean=n.trim(); if(!used.has(clean)){used.add(clean);return clean}}
+    return 'K-'+((rnd()*900+100)|0)};
+  const mk=(x,y,site,forced)=>{const p=forced||PLANETS[(rnd()*PLANETS.length)|0];
+    const s={id:systems.length,name:forgeName(),x,y,planet:p,site:site||'none',
+      r:15+rnd()*13,starR:5+rnd()*4,scanned:false,mined:0,
+      oreCharges:site==='belt'?4:2+((rnd()*2)|0),
+      dataValue:p.data+SITES[site||'none'].bonus+((rnd()*5)|0),
+      burned:false,visited:false,phase:rnd()*6.28};
+    systems.push(s);return s};
+  const home=mk(96,500,'station'); home.name='First Light'; home.visited=true;
+  const colCounts=[4,4,3,4,4,3,4,4,3,4,4,4];            // 45 + home + core + 1 = 48
+  const stationCols=new Set([1,4,6,9,11]);
+  colCounts.forEach((count,ci)=>{
+    const cx=210+ci*104;
+    for(let i=0;i<count;i++){
+      const y=130+(740/(count-1||1))*i+(rnd()*70-35);
+      let site='none'; const roll=rnd();
+      if(stationCols.has(ci)&&i===((rnd()*count)|0)) site='station';
+      else if(roll<0.16) site='belt'; else if(roll<0.26) site='derelict';
+      else if(roll<0.34) site='ruins'; else if(roll<0.41) site='anomaly';
+      else if(roll<0.48) site='nebula';
+      mk(cx+(rnd()*56-28),Math.max(120,Math.min(880,y)),site);
+    }});
+  mk(1410,300,'anomaly');                                  // the 48th system
+  const core=mk(1506,500,'none',{kind:'THE CORE',col:'#ffd98f',hi:'#ffffff',data:25,ore:0,
+    desc:'The first star. Every chart ends here because every drive was built to come home to it.'});
+  core.name='THE CORE'; core.r=44; core.starR=17; core.isCore=true;
+  const storms=[]; for(let i=0;i<5;i++)
+    storms.push({x:380+rnd()*980,y:150+rnd()*700,r:56+rnd()*26,phase:rnd()*6.28});
+  return {systems,storms,homeId:home.id,coreId:core.id};
+}
+
+/* ---------- 4. Game state ---------- */
+const $=id=>document.getElementById(id);
+let G=null;                       // the whole run, rebuilt by newRun()
+function newRun(seed){
+  const chart=generateChart(seed);
+  G={seed,systems:chart.systems,storms:chart.storms,coreId:chart.coreId,
+     here:chart.homeId,selected:null,wake:[chart.homeId],
+     fuel:62,tank:100,hull:100,maxHull:100,credits:120,data:0,ore:0,
+     range:225,day:1,over:false,shopOpen:false,hasDrive:false,hasPlating:false,
+     stats:{charted:1,dataGathered:0,oreMined:0,creditsEarned:0,jumps:0,scans:0,mines:0},
+     log:[]};
+  log('dock','Undocked at First Light. The Core is 13 columns east.');
+  log('warn','First jump will extinguish First Light. Choose well.');
+  selectBestTarget(); refresh();
+}
+const here=()=>G.systems[G.here];
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const jumpCost=s=>Math.max(3,Math.ceil(dist(here(),s)/21));
+/* How many onward jumps a system would offer if you landed there —
+   shown in the target card so a one-way pilot can spot dead ends. */
+function onwardRoutes(s){
+  return G.systems.filter(o=>o.id!==s.id&&!o.burned&&o.id!==G.here&&
+    o.x>=s.x-40&&dist(s,o)<=G.range).length;
+}
+/* The law, in one predicate: a target must be unburned, in range, and
+   ahead of your wake line (x beyond a small lateral allowance). */
+function reachable(s){
+  if(s.id===G.here||s.burned||G.over) return false;
+  if(s.x<here().x-40) return false;
+  return dist(here(),s)<=G.range;
+}
+const reachableList=()=>G.systems.filter(reachable);
+function selectBestTarget(){
+  const core=G.systems[G.coreId];
+  const list=reachableList().sort((a,b)=>dist(a,core)-dist(b,core));
+  G.selected=list.length?list[0].id:null;
+}
+function log(tag,text){G.log.push({tag,text});if(G.log.length>40)G.log.shift();renderLog()}
+function toast(title,sub){const t=$('toast');t.innerHTML=title+(sub?'<small>'+sub+'</small>':'');
+  t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),3400)}
+
+/* ---------- 5. Actions: jump (burns origin) / scan / mine / dock ---------- */
+function doJump(targetId){
+  if(G.over) return;
+  const s=G.systems[targetId==null?G.selected:targetId];
+  if(!s||!reachable(s)){sfx('deny');return}
+  const cost=jumpCost(s);
+  if(G.fuel<cost){toast('NOT ENOUGH FUEL','Need '+cost+' — mine, scan and sell, or find a station.');sfx('deny');return}
+  const origin=here();
+  G.fuel-=cost; G.day+=2; G.stats.jumps++;
+  origin.burned=true;                       // <-- the law: the star you left goes dark
+  G.here=s.id; s.visited=true; G.wake.push(s.id); G.shopOpen=false;
+  if(!s.counted){s.counted=true;G.stats.charted++}
+  log('jump','Jumped to '+s.name+' (−'+cost+' fuel). '+origin.name+' is dark behind you.');
+  sfx('jump'); driftStorms();
+  const storm=G.storms.find(st=>Math.hypot(st.x-s.x,st.y-s.y)<st.r);
+  if(storm){damage(12,'Void storm tore at the hull on arrival (−12).')}
+  if(s.isCore){endRun(true);refresh();return}
+  arrivalEvent(s);
+  selectBestTarget(); refresh(); checkStranded();
+}
+function doScan(){
+  if(G.over) return; const s=here();
+  if(s.scanned){toast('ALREADY SURVEYED',s.name+' has given up its secrets.');sfx('deny');return}
+  s.scanned=true; G.day+=1; G.stats.scans++;
+  G.data+=s.dataValue; G.stats.dataGathered+=s.dataValue;
+  log('scan','Surveyed '+s.name+' ('+s.planet.kind+'): +'+s.dataValue+' ◆ data.');
+  if(s.site==='anomaly') log('find','The anomaly answers in prime numbers. +bonus data banked.');
+  if(s.site==='ruins') log('find','Ruins older than the drive. Someone else flew one-way, too.');
+  if(s.site==='derelict') log('find','Derelict log recovered: "…the wake is the map…"');
+  sfx('scan'); refresh();
+}
+function doMine(){
+  if(G.over) return; const s=here();
+  if(s.mined>=s.oreCharges){toast('VEIN EXHAUSTED','Nothing left worth cutting at '+s.name+'.');sfx('deny');return}
+  s.mined++; G.day+=1; G.stats.mines++;
+  const rich=s.site==='belt'||s.planet.kind==='Volcanic world';
+  const got=(rich?3:2)+((Math.random()*3)|0);
+  G.ore+=got; G.stats.oreMined+=got;
+  log('mine','Mined '+got+' ⬢ ore at '+s.name+' ('+(s.oreCharges-s.mined)+' charges left).');
+  sfx('mine');
+  if(Math.random()<0.22) damage(4+((Math.random()*5)|0),'Mining shear cracked a hull plate.');
+  refresh();
+}
+function damage(n,why){
+  G.hull-=n; log('warn',why+' Hull '+Math.max(0,G.hull)+'.'); sfx('alarm');
+  if(G.hull<=0){G.hull=0;endRun(false,'Your hull gave out among the cinders of your own wake.')}
+}
+/* Dock economy: prices are flat and honest; the route is the puzzle. */
+const PRICES={fuel:3,repair:4,ore:9,data:2,drive:260,plating:200};
+function doDock(){
+  if(G.over) return;
+  if(here().site!=='station'){toast('NO STATION HERE','Docking needs a ⬡ station system.');sfx('deny');return}
+  G.shopOpen=!G.shopOpen; sfx('dock'); refresh();
+}
+function buy(what){
+  if(G.over||here().site!=='station') return;
+  const spend=n=>{if(G.credits<n){sfx('deny');return false}G.credits-=n;return true};
+  if(what==='fuel'){const n=Math.min(G.tank-G.fuel,Math.floor(G.credits/PRICES.fuel),20);
+    if(n<=0||!spend(n*PRICES.fuel)){sfx('deny');return}
+    G.fuel+=n;log('dock','Bought '+n+' fuel for '+(n*PRICES.fuel)+' ◈.')}
+  else if(what==='repair'){const n=Math.min(G.maxHull-G.hull,Math.floor(G.credits/PRICES.repair),25);
+    if(n<=0||!spend(n*PRICES.repair)){sfx('deny');return}
+    G.hull+=n;log('dock','Repaired '+n+' hull for '+(n*PRICES.repair)+' ◈.')}
+  else if(what==='sellOre'){if(!G.ore){sfx('deny');return}
+    const v=G.ore*PRICES.ore;G.credits+=v;G.stats.creditsEarned+=v;
+    log('dock','Sold '+G.ore+' ⬢ ore for '+v+' ◈.');G.ore=0}
+  else if(what==='sellData'){if(!G.data){sfx('deny');return}
+    const v=G.data*PRICES.data;G.credits+=v;G.stats.creditsEarned+=v;
+    log('dock','Sold '+G.data+' ◆ survey data for '+v+' ◈.');G.data=0}
+  else if(what==='drive'){if(G.hasDrive||!spend(PRICES.drive))return;
+    G.hasDrive=true;G.range=310;log('find','Long-range drive fitted: jump range 225 → 310.')}
+  else if(what==='plating'){if(G.hasPlating||!spend(PRICES.plating))return;
+    G.hasPlating=true;G.maxHull=140;G.hull+=40;log('find','Cinder plating fitted: max hull 100 → 140.')}
+  sfx('dock'); refresh();
+}
+
+/* ---------- 6. Drifting void storms + arrival events ---------- */
+function driftStorms(){
+  for(const st of G.storms){
+    st.x+=(Math.random()*110-70);                 // storms lean east, like everything here
+    st.y+=(Math.random()*90-45);
+    st.x=Math.max(240,Math.min(1480,st.x));
+    st.y=Math.max(110,Math.min(890,st.y));
+  }
+}
+function arrivalEvent(s){
+  if(Math.random()>0.38) return;
+  const kind=EVENT_KINDS[(Math.random()*EVENT_KINDS.length)|0];
+  if(kind==='distress'){const v=25+((Math.random()*35)|0);G.credits+=v;G.stats.creditsEarned+=v;
+    log('find','Answered a distress call near '+s.name+': salvage bounty +'+v+' ◈.');
+    toast('DISTRESS CALL ANSWERED','Salvage bounty +'+v+' ◈');sfx('find')}
+  else if(kind==='trader'){const n=Math.min(12,G.tank-G.fuel);G.fuel+=n;
+    log('dock','A one-way trader topped your tanks: +'+n+' fuel, no questions.');
+    toast('ONE-WAY TRADER','+'+n+' fuel. She is not going back either.');sfx('dock')}
+  else if(kind==='flare'){damage(7,'Solar flare at '+s.name+' scorched the hull (−7).');
+    toast('SOLAR FLARE','Hull −7')}
+  else if(kind==='cache'){const v=6+((Math.random()*8)|0);G.data+=v;G.stats.dataGathered+=v;
+    log('find','Found a cache of old survey charts: +'+v+' ◆.');
+    toast('CHART CACHE','+'+v+' ◆ survey data');sfx('find')}
+  else if(kind==='comet'){G.data+=5;G.stats.dataGathered+=5;
+    log('scan','Rode a comet tail through '+s.name+': +5 ◆ of clean spectra.');sfx('scan')}
+  else if(kind==='signal'){log('find','A signal from ahead repeats your ship name. Nobody sent it.');
+    toast('SIGNAL FROM AHEAD','It repeats your ship name. Nobody sent it.');sfx('scan')}
+  else if(kind==='pirates'){pirateChoice(s)}
+  else log('jump','Quiet arrival at '+s.name+'. The dark behind you stays dark.');
+}
+function pirateChoice(s){
+  const pay=Math.min(45,G.credits);
+  showChoice('WAKE PIRATES','They salvage burned systems and tax the living. Pay '+pay+
+    ' ◈, or run and risk the hull?',
+    [{label:'PAY '+pay+' ◈',fn:()=>{G.credits-=pay;log('warn','Paid the wake pirates '+pay+' ◈.');refresh()}},
+     {label:'RUN FOR IT',fn:()=>{if(Math.random()<0.55){damage(14,'Pirates raked your hull as you ran (−14).')}
+        else log('find','You outran the wake pirates. The cinders keep their secrets.');refresh()}}]);
+  sfx('alarm');
+}
+
+/* ---------- 7. Win / lose / grade ---------- */
+function checkStranded(){
+  if(G.over) return;
+  const targets=reachableList().filter(s=>jumpCost(s)<=G.fuel);
+  if(targets.length) return;
+  const canRefuel=here().site==='station'&&
+    (G.credits>=PRICES.fuel*3||G.ore>0||G.data>0);
+  if(canRefuel){toast('LOW FUEL','Sell cargo and refuel before your wake strands you.');return}
+  endRun(false,'No reachable star, no fuel to reach one. Your wake stranded you at '+
+    here().name+' — the chart only ever opened forward.');
+}
+function endRun(won,text){
+  G.over=true; G.won=won;
+  const st=G.stats;
+  const score=st.dataGathered*3+st.oreMined*4+st.charted*10+G.hull*2+
+    Math.max(0,60-G.day)*4+(won?400:0);
+  const grade=!won?'—':score>=1350?'S':score>=1150?'A':score>=920?'B':score>=700?'C':'D';
+  $('grade').textContent=won?grade:'✕';
+  $('endTitle').textContent=won?'THE CORE IS YOURS':'STRANDED IN YOUR OWN WAKE';
+  $('endText').textContent=won?
+    'You crossed 48 systems on a road that burned behind you. Behind you: '+
+    st.jumps+' dark stars. Ahead: the first light, and whatever it asks next.':text;
+  $('endStats').innerHTML=
+    '<span>Systems charted<b>'+st.charted+' / 48</b></span>'+
+    '<span>Stars extinguished<b>'+st.jumps+'</b></span>'+
+    '<span>Survey data gathered<b>'+st.dataGathered+' ◆</b></span>'+
+    '<span>Ore mined<b>'+st.oreMined+' ⬢</b></span>'+
+    '<span>Credits earned<b>'+st.creditsEarned+' ◈</b></span>'+
+    '<span>Days underway<b>'+G.day+'</b></span>'+
+    '<span>Hull remaining<b>'+G.hull+'</b></span>'+
+    '<span>Score<b>'+score+'</b></span>';
+  setTimeout(()=>{$('endOverlay').style.display='flex'},won?900:500);
+  log(won?'find':'warn',won?'THE CORE REACHED. Grade '+grade+'.':'The voyage ends here.');
+  sfx(won?'win':'lose');
+}
+
+/* ---------- 8. Star-chart renderer (canvas, painted nebula) ---------- */
+const cv=$('sky'),ctx=cv.getContext('2d');
+let view={scale:1,ox:0,oy:0,w:0,h:0};
+let nebula=null,starfield=[];
+function resize(){
+  cv.width=innerWidth;cv.height=innerHeight;
+  const mapW=innerWidth-348,mapH=innerHeight-96;      // leave room for side panel + bars
+  view.scale=Math.min(mapW/WORLD.w,mapH/WORLD.h);
+  view.ox=(mapW-WORLD.w*view.scale)/2+6;
+  view.oy=82+(mapH-WORLD.h*view.scale)/2;
+  paintNebula();
+}
+const px=s=>({x:view.ox+s.x*view.scale,y:view.oy+s.y*view.scale});
+function paintNebula(){
+  nebula=document.createElement('canvas');nebula.width=cv.width;nebula.height=cv.height;
+  const c=nebula.getContext('2d');
+  const bg=c.createLinearGradient(0,0,cv.width,cv.height);
+  bg.addColorStop(0,'#050a1c');bg.addColorStop(.5,'#071224');bg.addColorStop(1,'#0a0a24');
+  c.fillStyle=bg;c.fillRect(0,0,cv.width,cv.height);
+  const rnd=mulberry32(777);
+  const hues=['rgba(38,120,160,','rgba(90,60,180,','rgba(20,160,150,','rgba(180,110,50,','rgba(60,80,200,'];
+  for(let i=0;i<46;i++){
+    const x=rnd()*cv.width,y=rnd()*cv.height,r=120+rnd()*340;
+    const g=c.createRadialGradient(x,y,0,x,y,r);
+    const col=hues[(rnd()*hues.length)|0];
+    g.addColorStop(0,col+(0.10+rnd()*0.10)+')');g.addColorStop(1,col+'0)');
+    c.fillStyle=g;c.beginPath();c.arc(x,y,r,0,6.29);c.fill();
+  }
+  starfield=[];for(let i=0;i<420;i++)
+    starfield.push({x:rnd()*cv.width,y:rnd()*cv.height,r:rnd()*1.5+0.3,tw:rnd()*6.28});
+}
+function draw(t){
+  ctx.drawImage(nebula,0,0);
+  for(const st of starfield){
+    ctx.globalAlpha=0.45+0.4*Math.sin(t/900+st.tw);
+    ctx.fillStyle='#cfe8ff';ctx.beginPath();ctx.arc(st.x,st.y,st.r,0,6.29);ctx.fill();
+  }
+  ctx.globalAlpha=1;
+  drawWake(); drawRangeRing(t); drawStorms(t);
+  for(const s of G.systems) drawSystem(s,t);
+  drawShip(t);
+  requestAnimationFrame(draw);
+}
+/* The wake: a dashed ash-road through every star you extinguished.
+   This is the consequence law made visible on the chart. */
+function drawWake(){
+  if(G.wake.length<2) return;
+  ctx.save();ctx.strokeStyle='rgba(255,150,90,.55)';ctx.lineWidth=2;
+  ctx.setLineDash([7,7]);ctx.beginPath();
+  G.wake.forEach((id,i)=>{const p=px(G.systems[id]);
+    i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y)});
+  ctx.stroke();ctx.setLineDash([]);
+  const a=px(G.systems[G.wake[0]]),b=px(G.systems[G.wake[G.wake.length-2]]);
+  ctx.font='800 12px sans-serif';ctx.fillStyle='rgba(255,180,120,.95)';
+  ctx.shadowColor='rgba(0,0,0,.95)';ctx.shadowBlur=6;
+  ctx.textAlign='center';
+  ctx.fillText('YOUR WAKE — DARK BEHIND YOU',(a.x+b.x)/2,Math.min(a.y,b.y)-34);
+  ctx.restore();
+}
+function drawRangeRing(t){
+  const c=px(here()),r=G.range*view.scale;
+  ctx.save();ctx.strokeStyle='rgba(94,231,255,.28)';ctx.lineWidth=1.5;
+  ctx.setLineDash([4,9]);ctx.beginPath();ctx.arc(c.x,c.y,r,0,6.29);ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.font='700 10.5px sans-serif';ctx.fillStyle='rgba(94,231,255,.75)';ctx.textAlign='center';
+  ctx.shadowColor='rgba(0,0,0,.9)';ctx.shadowBlur=4;
+  ctx.fillText('JUMP RANGE '+G.range,c.x-r*0.70,c.y-r*0.74);ctx.restore();
+}
+function drawStorms(t){
+  for(const st of G.storms){
+    const p=px(st),r=st.r*view.scale;
+    ctx.save();
+    const g=ctx.createRadialGradient(p.x,p.y,2,p.x,p.y,r);
+    g.addColorStop(0,'rgba(255,80,80,.34)');g.addColorStop(.7,'rgba(200,50,90,.16)');
+    g.addColorStop(1,'rgba(200,50,90,0)');
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(p.x,p.y,r,0,6.29);ctx.fill();
+    ctx.strokeStyle='rgba(255,110,110,.8)';ctx.lineWidth=2;
+    for(let k=0;k<3;k++){
+      ctx.beginPath();
+      ctx.arc(p.x,p.y,r*(0.35+0.24*k),t/700+k*2.1,t/700+k*2.1+3.6);ctx.stroke();
+    }
+    ctx.font='800 11px sans-serif';ctx.fillStyle='#ff9a9a';ctx.textAlign='center';
+    ctx.fillText('⚠ VOID STORM',p.x,p.y+r+14);ctx.restore();
+  }
+}
+function drawSystem(s,t){
+  const p=px(s),sc=view.scale;
+  const isSel=G.selected===s.id,isHere=G.here===s.id,can=reachable(s);
+  ctx.save();
+  if(s.burned){                                   // extinguished: a cinder, not a star
+    ctx.fillStyle='#151312';ctx.strokeStyle='rgba(255,140,80,.5)';ctx.lineWidth=1.6;
+    ctx.beginPath();ctx.arc(p.x,p.y,Math.max(7,s.r*sc*0.62),0,6.29);ctx.fill();ctx.stroke();
+    ctx.strokeStyle='rgba(255,120,70,.65)';
+    ctx.beginPath();ctx.moveTo(p.x-5,p.y-5);ctx.lineTo(p.x+5,p.y+5);
+    ctx.moveTo(p.x+5,p.y-5);ctx.lineTo(p.x-5,p.y+5);ctx.stroke();
+    ctx.font='600 11px sans-serif';ctx.fillStyle='rgba(200,160,140,.62)';ctx.textAlign='center';
+    ctx.fillText(s.name+' ✕',p.x,p.y+Math.max(7,s.r*sc*0.62)+15);
+    ctx.restore();return;
+  }
+  /* star glow */
+  const glowR=(s.isCore?120:44)*sc*(1+0.05*Math.sin(t/600+s.phase));
+  const g=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,glowR);
+  const starCol=s.isCore?'255,214,130':'255,238,200';
+  g.addColorStop(0,'rgba('+starCol+',.85)');g.addColorStop(.25,'rgba('+starCol+',.28)');
+  g.addColorStop(1,'rgba('+starCol+',0)');
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(p.x,p.y,glowR,0,6.29);ctx.fill();
+  ctx.fillStyle='#fff6e0';ctx.beginPath();ctx.arc(p.x,p.y,s.starR*sc,0,6.29);ctx.fill();
+  /* planet disc with terminator + banding, offset from its star */
+  const pr=s.r*sc,ox=p.x+pr*1.05,oy=p.y+pr*0.55;
+  const pg=ctx.createRadialGradient(ox-pr*.45,oy-pr*.45,pr*.15,ox,oy,pr);
+  pg.addColorStop(0,s.planet.hi);pg.addColorStop(.55,s.planet.col);pg.addColorStop(1,'#0a1424');
+  ctx.fillStyle=pg;ctx.beginPath();ctx.arc(ox,oy,pr,0,6.29);ctx.fill();
+  ctx.save();ctx.beginPath();ctx.arc(ox,oy,pr,0,6.29);ctx.clip();
+  ctx.strokeStyle='rgba(255,255,255,.20)';ctx.lineWidth=Math.max(1.4,pr*.16);
+  for(let k=-1;k<2;k++){ctx.beginPath();
+    ctx.ellipse(ox,oy+k*pr*.42,pr*1.02,pr*.30,0,0.15,2.99);ctx.stroke()}
+  ctx.restore();
+  if(s.isCore){                                   // radiant rings around the goal
+    ctx.strokeStyle='rgba(255,214,130,.85)';ctx.lineWidth=2.4;
+    for(let k=0;k<3;k++){ctx.beginPath();
+      ctx.arc(p.x,p.y,(58+k*17)*sc,t/1400*(k%2? -1:1),t/1400*(k%2?-1:1)+4.4);ctx.stroke()}
+  }
+  if(can){                                        // reachable: pulsing ring + fuel cost
+    const pulse=1+0.07*Math.sin(t/280+s.phase);
+    ctx.strokeStyle=isSel?'#ffc46b':'rgba(94,231,255,.85)';
+    ctx.lineWidth=isSel?3:2;
+    ctx.beginPath();ctx.arc(p.x,p.y,(pr+13*sc)*pulse,0,6.29);ctx.stroke();
+    ctx.font='800 12px sans-serif';ctx.textAlign='center';
+    ctx.fillStyle=jumpCost(s)<=G.fuel?'#ffe9a8':'#ff8a8a';
+    ctx.fillText('fuel '+jumpCost(s),p.x,p.y-pr-20*sc);
+  }
+  if(isHere){ctx.strokeStyle='rgba(125,255,176,.9)';ctx.lineWidth=2.4;
+    ctx.beginPath();ctx.arc(p.x,p.y,pr+16*sc,0,6.29);ctx.stroke()}
+  /* name + site label: the site is what makes a system worth reaching */
+  ctx.textAlign='center';
+  ctx.font=(s.isCore?'900 21px':'700 13px')+' sans-serif';
+  ctx.fillStyle=s.isCore?'#ffe9a8':(isSel?'#ffffff':'rgba(232,244,255,.92)');
+  ctx.shadowColor='rgba(0,0,0,.9)';ctx.shadowBlur=5;
+  ctx.fillText(s.name,p.x,p.y+pr+22*sc);
+  if(s.site!=='none'){
+    ctx.font='800 11.5px sans-serif';
+    ctx.fillStyle=s.site==='station'?'#7dffb0':s.site==='anomaly'?'#c39bff':'#ffc46b';
+    ctx.fillText(SITES[s.site].label,p.x,p.y+pr+37*sc);
+  }else if(s.isCore){
+    ctx.font='800 12px sans-serif';ctx.fillStyle='#ffc46b';
+    ctx.fillText('★ REACH IT TO WIN ★',p.x,p.y+pr+40*sc);
+  }
+  ctx.restore();
+}
+/* The ship: a big, readable vector vessel riding above its current star. */
+function drawShip(t){
+  const s=here(),p=px(s),sc=view.scale;
+  const bob=Math.sin(t/520)*3, x=p.x-6*sc, y=p.y-62*sc+bob, u=sc*1.55;
+  ctx.save();ctx.translate(x,y);ctx.rotate(-0.10);
+  const flame=16+7*Math.sin(t/70);
+  const fg=ctx.createLinearGradient(-34*u,0,-(34+flame)*u,0);
+  fg.addColorStop(0,'rgba(255,220,150,.95)');fg.addColorStop(1,'rgba(255,120,40,0)');
+  ctx.fillStyle=fg;ctx.beginPath();
+  ctx.moveTo(-32*u,-6*u);ctx.lineTo(-(34+flame)*u,0);ctx.lineTo(-32*u,6*u);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#2b6ea8';                                     // swept wings
+  ctx.beginPath();ctx.moveTo(-6*u,-4*u);ctx.lineTo(-30*u,-30*u);ctx.lineTo(-34*u,-8*u);
+  ctx.lineTo(-16*u,0);ctx.lineTo(-34*u,8*u);ctx.lineTo(-30*u,30*u);ctx.lineTo(-6*u,4*u);
+  ctx.closePath();ctx.fill();
+  ctx.fillStyle='#ffc46b';                                     // wing tips
+  ctx.beginPath();ctx.arc(-30*u,-29*u,3.4*u,0,6.29);ctx.arc(-30*u,29*u,3.4*u,0,6.29);ctx.fill();
+  const hg=ctx.createLinearGradient(0,-13*u,0,13*u);           // hull
+  hg.addColorStop(0,'#f4fbff');hg.addColorStop(.5,'#9fd4f2');hg.addColorStop(1,'#3d7cab');
+  ctx.fillStyle=hg;ctx.beginPath();
+  ctx.moveTo(46*u,0);ctx.quadraticCurveTo(28*u,-13*u,-8*u,-11*u);
+  ctx.lineTo(-32*u,-6*u);ctx.lineTo(-32*u,6*u);ctx.lineTo(-8*u,11*u);
+  ctx.quadraticCurveTo(28*u,13*u,46*u,0);ctx.fill();
+  ctx.strokeStyle='rgba(10,30,50,.55)';ctx.lineWidth=1.4;ctx.stroke();
+  ctx.fillStyle='#123a5c';                                     // cockpit canopy
+  ctx.beginPath();ctx.ellipse(22*u,-2*u,13*u,6.5*u,-0.08,0,6.29);ctx.fill();
+  ctx.fillStyle='rgba(160,235,255,.9)';
+  ctx.beginPath();ctx.ellipse(26*u,-4*u,7*u,3*u,-0.1,0,6.29);ctx.fill();
+  ctx.fillStyle='#ff8a5c';ctx.fillRect(-14*u,-11*u,7*u,22*u);  // drive band: the star-eater
+  ctx.restore();
+  ctx.save();ctx.font='800 12px sans-serif';ctx.textAlign='center';
+  ctx.fillStyle='#bfe9ff';ctx.shadowColor='rgba(0,0,0,.9)';ctx.shadowBlur=5;
+  ctx.fillText('▲ ISV ONEWAY — YOU',x,y-40*sc);ctx.restore();
+}
+
+/* ---------- 9. HUD, log, shop, choice modal ---------- */
+function renderLog(){
+  if(!G) return;
+  $('log').innerHTML=G.log.slice(-7).map(e=>
+    '<li><span class="tag t-'+e.tag+'">'+e.tag.toUpperCase()+'</span>'+e.text+'</li>').join('');
+}
+function refresh(){
+  if(!G) return;
+  $('rFuel').textContent=G.fuel+'/'+G.tank;
+  $('barFuel').style.width=(100*G.fuel/G.tank)+'%';
+  $('rHull').textContent=G.hull+'/'+G.maxHull;
+  $('barHull').style.width=(100*G.hull/G.maxHull)+'%';
+  $('rCredits').textContent=G.credits; $('rData').textContent=G.data;
+  $('rOre').textContent=G.ore; $('rChart').textContent=G.stats.charted;
+  $('rDay').textContent='DAY '+G.day; $('rSeed').textContent='SEED '+G.seed;
+  const s=G.selected!=null?G.systems[G.selected]:here();
+  const atHere=s.id===G.here;
+  $('selName').textContent=s.name+(atHere?' — you are here':'');
+  $('selKind').textContent=s.planet.kind+(s.site!=='none'?' · '+SITES[s.site].label:'')+
+    (s.burned?' · EXTINGUISHED':'');
+  $('selDesc').textContent=s.burned?
+    'A cinder. Your drive ate this star to throw you forward. It will not light again.':
+    s.planet.desc;
+  $('selFacts').innerHTML=atHere?
+    '<span>Survey <b>'+(s.scanned?'done':'◆ '+s.dataValue)+'</b></span>'+
+    '<span>Ore charges <b>'+(s.oreCharges-s.mined)+'</b></span>'+
+    '<span>Range <b>'+G.range+'</b></span>':
+    '<span>Distance <b>'+Math.round(dist(here(),s))+'</b></span>'+
+    '<span>Jump fuel <b>'+jumpCost(s)+'</b></span>'+
+    '<span>Survey <b>◆ '+s.dataValue+'</b></span>'+
+    '<span>Onward routes <b>'+(s.isCore?'★ WIN':onwardRoutes(s))+'</b></span>';
+  $('jumpFrom').textContent=here().name;
+  $('jumpCost').textContent=atHere?'':(jumpCost(s)+' fuel · burns '+here().name);
+  $('btnJump').disabled=G.over||atHere||!reachable(s)||jumpCost(s)>G.fuel;
+  $('scanCost').textContent=here().scanned?'surveyed':'+◆ '+here().dataValue;
+  $('btnScan').disabled=G.over||here().scanned;
+  $('mineCost').textContent=(here().oreCharges-here().mined)+' charges';
+  $('btnMine').disabled=G.over||here().mined>=here().oreCharges;
+  $('dockCost').textContent=here().site==='station'?'station open':'no station';
+  $('btnDock').disabled=G.over||here().site!=='station';
+  renderShop(); renderLog();
+}
+function renderShop(){
+  const shop=$('shop');
+  if(!G.shopOpen||here().site!=='station'){shop.style.display='none';return}
+  shop.style.display='block';
+  const row=(label,btn,dis)=>'<div class="shoprow"><span>'+label+'</span>'+
+    '<button data-buy="'+btn+'" '+(dis?'disabled':'')+'>'+
+    ({fuel:'+20 fuel · 60◈',repair:'+25 hull · 100◈',sellOre:'SELL',sellData:'SELL',
+      drive:'260 ◈',plating:'200 ◈'})[btn]+'</button></div>';
+  shop.innerHTML='<h4>⬡ '+here().name.toUpperCase()+' STATION — '+G.credits+' ◈</h4>'+
+    row('Fuel (3 ◈ each)','fuel',G.fuel>=G.tank||G.credits<3)+
+    row('Hull repair (4 ◈ each)','repair',G.hull>=G.maxHull||G.credits<4)+
+    row('Sell ore ⬢ '+G.ore+' → '+(G.ore*PRICES.ore)+' ◈','sellOre',!G.ore)+
+    row('Sell data ◆ '+G.data+' → '+(G.data*PRICES.data)+' ◈','sellData',!G.data)+
+    (G.hasDrive?'':row('Long-range drive (range 310)','drive',G.credits<PRICES.drive))+
+    (G.hasPlating?'':row('Cinder plating (hull 140)','plating',G.credits<PRICES.plating));
+  shop.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>buy(b.dataset.buy));
+}
+let choiceEl=null;
+function showChoice(title,text,options){
+  hideChoice();
+  choiceEl=document.createElement('div');choiceEl.className='overlay';
+  choiceEl.style.display='flex';
+  choiceEl.innerHTML='<div class="card" style="width:520px;text-align:center">'+
+    '<h2 style="font-size:22px;color:#ff9a9a">'+title+'</h2><p>'+text+'</p>'+
+    '<div style="display:flex;gap:14px;justify-content:center"></div></div>';
+  const box=choiceEl.querySelector('div div');
+  options.forEach(o=>{const b=document.createElement('button');b.className='bigbtn';
+    b.textContent=o.label;b.onclick=()=>{hideChoice();o.fn()};box.appendChild(b)});
+  document.body.appendChild(choiceEl);
+}
+function hideChoice(){if(choiceEl){choiceEl.remove();choiceEl=null}}
+
+/* ---------- 10. Synthesized WebAudio (no assets) ---------- */
+let AC=null,muted=false;
+function sfx(kind){
+  if(muted) return;
+  try{
+    AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+    const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();
+    o.connect(g);g.connect(AC.destination);
+    const tone=(f0,f1,dur,type,vol)=>{o.type=type||'sine';
+      o.frequency.setValueAtTime(f0,t);
+      o.frequency.exponentialRampToValueAtTime(Math.max(30,f1),t+dur);
+      g.gain.setValueAtTime(vol||0.16,t);
+      g.gain.exponentialRampToValueAtTime(0.001,t+dur);o.start(t);o.stop(t+dur)};
+    if(kind==='jump')tone(160,980,0.55,'sawtooth',0.10);
+    else if(kind==='scan')tone(880,1320,0.28,'sine',0.14);
+    else if(kind==='mine')tone(220,90,0.22,'square',0.12);
+    else if(kind==='dock')tone(520,780,0.25,'triangle',0.15);
+    else if(kind==='find')tone(660,990,0.4,'triangle',0.16);
+    else if(kind==='alarm')tone(440,440,0.3,'square',0.10);
+    else if(kind==='deny')tone(180,120,0.18,'square',0.08);
+    else if(kind==='win')[523,659,784,1046].forEach((f,i)=>
+      setTimeout(()=>{if(!muted)sfxNote(f)},i*170));
+    else if(kind==='lose')tone(320,60,1.1,'sawtooth',0.12);
+  }catch(e){/* audio is a garnish, never a gate */}
+}
+function sfxNote(f){try{const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();
+  o.connect(g);g.connect(AC.destination);o.type='triangle';o.frequency.value=f;
+  g.gain.setValueAtTime(0.16,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.5);
+  o.start(t);o.stop(t+0.5)}catch(e){}}
+
+/* ---------- 11. Input: mouse + keyboard ---------- */
+cv.addEventListener('click',ev=>{
+  if(!G||G.over) return;
+  let best=null,bd=1e9;
+  for(const s of G.systems){const p=px(s);
+    const d=Math.hypot(p.x-ev.clientX,p.y-ev.clientY);
+    if(d<bd){bd=d;best=s}}
+  if(best&&bd<70){G.selected=best.id;sfx('scan');refresh()}
+});
+cv.addEventListener('dblclick',()=>{if(G&&G.selected!=null)doJump(G.selected)});
+$('btnJump').onclick=()=>doJump(G.selected);
+$('btnScan').onclick=doScan; $('btnMine').onclick=doMine; $('btnDock').onclick=doDock;
+$('btnStart').onclick=()=>{$('helpOverlay').style.display='none';sfx('dock')};
+$('btnAgain').onclick=()=>{$('endOverlay').style.display='none';
+  newRun((Math.random()*1e9)|0)};
+addEventListener('keydown',ev=>{
+  if(!G) return;
+  const k=ev.key.toLowerCase();
+  if(k==='enter'){doJump(G.selected)}
+  else if(k==='s')doScan();
+  else if(k==='x')doMine();
+  else if(k==='d')doDock();
+  else if(k==='h'){$('helpOverlay').style.display=
+    $('helpOverlay').style.display==='flex'?'none':'flex'}
+  else if(k==='m'){muted=!muted;toast(muted?'SOUND OFF':'SOUND ON','')}
+  else if(k==='r'){$('endOverlay').style.display='none';
+    newRun(ev.shiftKey?(Math.random()*1e9)|0:G.seed)}
+  else if(k==='tab'){ev.preventDefault();
+    const list=reachableList();if(!list.length)return;
+    const i=list.findIndex(s=>s.id===G.selected);
+    G.selected=list[(i+1)%list.length].id;refresh()}
+});
+addEventListener('resize',resize);
+
+/* ---------- 12. Autopilot: greedy one-way pilot (demo + balance tests) ----------
+   Plays only through the real action functions: scan, mine when poor,
+   dock to sell/refuel, jump toward the Core. Used by #demo/#test hashes
+   so screenshots and playthrough tests show genuine game states. */
+function autopilot(maxJumps){
+  let jumps=0,guard=0;
+  while(!G.over&&jumps<maxJumps&&guard++<300){
+    hideChoice();                                   // pirates: take the first option
+    if(!here().scanned) doScan();
+    const poor=G.fuel<34||G.credits<60;
+    if(poor&&here().mined<here().oreCharges) doMine();
+    if(here().site==='station'){
+      if(!G.shopOpen) doDock();
+      buy('sellOre');buy('sellData');
+      while(G.fuel<Math.min(G.tank,64)&&G.credits>=60) buy('fuel');
+      if(G.hull<55&&G.credits>=100) buy('repair');
+      G.shopOpen=false;
+    }
+    const core=G.systems[G.coreId];
+    const targets=reachableList().filter(s=>jumpCost(s)<=G.fuel)
+      .sort((a,b)=>(dist(a,core)+(a.site==='station'?-90:0)-onwardRoutes(a)*22)-
+                   (dist(b,core)+(b.site==='station'?-90:0)-onwardRoutes(b)*22));
+    if(!targets.length){
+      if(here().mined<here().oreCharges){doMine();continue}
+      checkStranded();break}
+    doJump(targets[0].id); jumps++;
+    hideChoice();
+  }
+  return jumps;
+}
+
+/* ---------- 13. Boot: seed from hash, demo scenes, test hook ---------- */
+function boot(){
+  resize();
+  const hash=new URLSearchParams(location.hash.slice(1));
+  const seed=parseInt(hash.get('seed')||'20261207',10);
+  newRun(seed);
+  requestAnimationFrame(draw);
+  const demo=hash.get('demo');
+  if(demo){
+    $('helpOverlay').style.display='none';
+    if(demo==='cover'){autopilot(5);
+      /* aim the chart at the richest labelled system in range for the cover */
+      const rich=reachableList().sort((a,b)=>b.dataValue-a.dataValue)[0];
+      if(rich)G.selected=rich.id;
+      if(!here().scanned)doScan();
+      toast('','');$('toast').classList.remove('show');refresh()}
+    else if(demo==='dock'){
+      for(let attempt=0;attempt<40;attempt++){
+        newRun(seed+attempt*17); autopilot(3);
+        let g=0;
+        while(!G.over&&here().site!=='station'&&g++<6){
+          const st=reachableList().find(s=>s.site==='station'&&jumpCost(s)<=G.fuel);
+          if(st){if(!here().scanned)doScan();doJump(st.id)}else autopilot(1);
+        }
+        if(!G.over&&here().site==='station'&&G.stats.jumps>=3)break;
+      }
+      if(!here().scanned)doScan();
+      if(here().mined<here().oreCharges)doMine();
+      const rich=reachableList().sort((a,b)=>b.dataValue-a.dataValue)[0];
+      if(rich)G.selected=rich.id;
+      if(!G.shopOpen)doDock(); refresh()}
+    else if(demo==='pirates'){autopilot(4);pirateChoice(here());refresh()}
+    else if(demo==='core'){let g=0;const c0=G.systems[G.coreId];
+      while(!G.over&&!reachable(c0)&&g++<16)autopilot(1);
+      const core=G.systems[G.coreId];
+      if(reachable(core))G.selected=core.id; else selectBestTarget();
+      $('toast').classList.remove('show');refresh()}
+    document.title='ONEWAY demo='+demo+' here='+here().name+' fuel='+G.fuel;
+  }else if(hash.get('test')){
+    $('helpOverlay').style.display='none';
+    autopilot(40);
+    document.title='ONEWAY-TEST seed='+seed+' won='+!!G.won+' over='+G.over+
+      ' charted='+G.stats.charted+' jumps='+G.stats.jumps+' hull='+G.hull+
+      ' fuel='+G.fuel+' day='+G.day;
+    const d=document.createElement('div');d.id='testResult';d.textContent=document.title;
+    document.body.appendChild(d);
+  }else{
+    $('helpOverlay').style.display='flex';
+  }
+  window.ONEWAY={get G(){return G},doJump,doScan,doMine,doDock,buy,autopilot,newRun,reachableList};
+}
+boot();
+</script>
+</body>
+</html>
